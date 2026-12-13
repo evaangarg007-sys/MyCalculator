@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Calculator</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #d3d3d3;
+    --body: #eceef1;
+    --screen: #ffffff;
+    --key: #ffffff;
+    --ink: #172033;
+    --edge: rgb(23 32 51 / .28);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #15181e;
+      --body: #232833;
+      --screen: #10131a;
+      --key: #353c4b;
+      --ink: #f2f4f8;
+      --edge: rgb(0 0 0 / .55);
+    }
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: var(--page);
+    color: var(--ink);
+    font-family: system-ui, "Segoe UI", Arial, sans-serif;
+  }
+
+  .calculator {
+    width: min(100%, 390px);
+    padding: 18px;
+    border-radius: 24px;
+    background: var(--body);
+    box-shadow: 0 18px 40px rgb(0 0 0 / .22);
+  }
+
+  .display {
+    display: block;
+    width: 100%;
+    min-height: 96px;
+    margin-bottom: 16px;
+    padding: 24px 16px;
+    overflow-x: auto;
+    white-space: nowrap;
+    text-align: right;
+    font-size: 2.4rem;
+    font-variant-numeric: tabular-nums;
+    background: var(--screen);
+    border-radius: 12px;
+    box-shadow: inset 0 2px 6px var(--edge);
+  }
+
+  .keys {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  button {
+    height: clamp(52px, 11dvh, 72px);
+    border: 0;
+    border-radius: 14px;
+    background: var(--key);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.6rem;
+    box-shadow: 0 4px 0 var(--edge);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge); }
+  button:focus-visible { outline: 3px solid #2f7df6; outline-offset: 2px; }
+
+  .operator { background: #ffa51f; color: #1c1c2b; }
+  .clear    { background: #e5484d; color: #16070a; }
+  .delete   { background: #9aa1ad; color: #172033; }
+  .equals   { background: #0f9d1c; color: #010009; }
+  .wide     { grid-column: span 2; }
+</style>
+</head>
+<body>
+
+<main class="calculator">
+  <output class="display" id="display" aria-label="Display"></output>
+
+  <div class="keys">
+    <button data-value="1">1</button>
+    <button data-value="2">2</button>
+    <button data-value="3">3</button>
+    <button data-value="+" class="operator" aria-label="Add">+</button>
+
+    <button data-value="4">4</button>
+    <button data-value="5">5</button>
+    <button data-value="6">6</button>
+    <button data-value="-" class="operator" aria-label="Subtract">−</button>
+
+    <button data-value="7">7</button>
+    <button data-value="8">8</button>
+    <button data-value="9">9</button>
+    <button data-value="*" class="operator" aria-label="Multiply">×</button>
+
+    <button data-value=".">.</button>
+    <button data-value="0" class="wide">0</button>
+    <button data-value="/" class="operator" aria-label="Divide">÷</button>
+
+    <button data-action="clear" class="clear">AC</button>
+    <button data-action="delete" class="delete" aria-label="Backspace">⌫</button>
+    <button data-action="equals" class="equals wide" aria-label="Equals">=</button>
+  </div>
+</main>
+
+<script>
+  const display = document.getElementById("display");
+  let expression = "";
+
+  function show() {
+    display.textContent = expression;
+    display.scrollLeft = display.scrollWidth;
+  }
+
+  function add(value) {
+    if (expression === "Error") expression = "";
+    expression += value;
+    show();
+  }
+
+  function clearAll() {
+    expression = "";
+    show();
+  }
+
+  function backspace() {
+    expression = expression === "Error" ? "" : expression.slice(0, -1);
+    show();
+  }
+
+  // Safe replacement for eval(): handles + - * / with correct precedence
+  function evaluate(text) {
+    const tokens = text.match(/\d+\.?\d*(e[+-]?\d+)?|\.\d+|[-+*\/]/g) || [];
+    if (tokens.join("") !== text) throw new Error("Invalid");
+    let i = 0;
+
+    function factor() {
+      const token = tokens[i++];
+      if (token === "-") return -factor();
+      if (token === "+") return factor();
+      const number = Number(token);
+      if (Number.isNaN(number)) throw new Error("Invalid");
+      return number;
+    }
+
+    function term() {
+      let result = factor();
+      while (tokens[i] === "*" || tokens[i] === "/") {
+        const operator = tokens[i++];
+        const next = factor();
+        result = operator === "*" ? result * next : result / next;
+      }
+      return result;
+    }
+
+    let total = term();
+    while (i < tokens.length) {
+      const operator = tokens[i++];
+      if (operator !== "+" && operator !== "-") throw new Error("Invalid");
+      const next = term();
+      total = operator === "+" ? total + next : total - next;
+    }
+    if (!Number.isFinite(total)) throw new Error("Invalid");
+    return total;
+  }
+
+  function calculate() {
+    if (!expression) return;
+    try {
+      // Rounding hides results like 0.30000000000000004
+      expression = String(Number(evaluate(expression).toPrecision(12)));
+    } catch {
+      expression = "Error";
+    }
+    show();
+  }
+
+  const actions = { clear: clearAll, delete: backspace, equals: calculate };
+
+  document.querySelectorAll("button").forEach(button => {
+    // Stops a mouse click from stealing focus, so Enter still calculates
+    button.addEventListener("mousedown", event => event.preventDefault());
+    button.addEventListener("click", () => {
+      const { value, action } = button.dataset;
+      action ? actions[action]() : add(value);
+    });
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key;
+    // Let Enter press a button reached with the Tab key
+    if (key === "Enter" && event.target.tagName === "BUTTON") return;
+
+    if (key === "Enter" || key === "=") calculate();
+    else if (key === "Backspace") backspace();
+    else if (key === "Escape") clearAll();
+    else if (/^[0-9.+\-*\/]$/.test(key)) add(key);
+    else return;
+
+    event.preventDefault();
+  });
+</script>
+</body>
+</html>
