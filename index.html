@@ -32,7 +32,7 @@
     min-height: 100dvh;
     display: grid;
     place-items: center;
-    padding: 16px;
+    padding: 16px 16px 40px;
     background: var(--page);
     color: var(--ink);
     font-family: system-ui, "Segoe UI", Arial, sans-serif;
@@ -121,6 +121,10 @@
     <button data-action="equals" class="equals wide" aria-label="Equals">=</button>
   </div>
 </main>
+
+<div style="position: fixed; right: 12px; bottom: 10px; font-size: .85rem; opacity: .7; pointer-events: none;">
+  created by Evaan Garg
+</div>
 
 <script>
   const display = document.getElementById("display");
